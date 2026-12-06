@@ -1,4 +1,4 @@
-const CACHE = 'pet-game-v4';
+const CACHE = 'pet-game-1796562458996';
 const ASSETS = [
   './',
   './index.html',
