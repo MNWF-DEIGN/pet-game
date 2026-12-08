@@ -51,10 +51,15 @@ body{
 .page-title{font-size:17px;font-weight:800;margin:0;flex:1;text-align:center}
 .spacer{flex:1}
 .topbar{display:flex;align-items:center;gap:8px;flex:0 0 auto}
-.who{display:flex;align-items:center;gap:8px;flex:1}
+.who{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
 .avatar{font-size:28px}
-.who strong{display:block;font-size:15px;line-height:1.2}
+.who-meta{flex:0 1 auto;min-width:0}
+.who strong{display:block;font-size:15px;line-height:1.2;white-space:nowrap}
 .who small{font-size:11px;color:var(--text-2)}
+.exp-mini{display:flex;align-items:center;gap:5px;flex:1;min-width:70px;max-width:150px}
+.exp-track{flex:1;height:9px;border:2px solid var(--border);border-radius:var(--r-full);background:#fff;overflow:hidden}
+.exp-track i{display:block;height:100%;border-radius:var(--r-full);background:var(--success);transition:width .25s ease}
+.exp-mini span{font-size:10px;font-weight:800;color:var(--text-2);white-space:nowrap}
 .coin,.progress,.timer{
   background:var(--accent);border:2px solid var(--border);border-radius:var(--r-full);
   padding:4px 10px;font-size:12px;font-weight:800;white-space:nowrap;
@@ -203,7 +208,6 @@ body{
   border:3px solid var(--border);border-radius:var(--r-lg);padding:12px;box-shadow:var(--shadow-card);
 }
 .dex-card.current{border-color:var(--primary);background:#FFF3EA}
-.dex-card.locked{background:#F1EDF4;border-color:var(--locked);box-shadow:none;color:var(--text-2)}
 .dex-emoji{font-size:38px;line-height:1}
 .dex-card .meta{flex:1}
 .dex-card strong{display:block;font-size:15px;font-weight:800}
@@ -271,10 +275,6 @@ body{
   background:var(--surface-alt);border-radius:var(--r-sm);padding:8px 12px;font-size:13px;
 }
 .delta b{font-weight:800}
-.unlock-line{
-  margin:0 0 16px;padding:10px 12px;font-size:12px;font-weight:800;color:#2F6B4F;
-  background:#D9F7E8;border-radius:var(--r-md);
-}
 .demo-block{margin-top:14px;text-align:left}
 .demo-label{font-size:11px;color:var(--text-2);margin:0 0 6px;font-weight:700}
 .mini-modal{
@@ -344,7 +344,8 @@ body{
     <header class="topbar">
       <div class="who">
         <span class="avatar" id="homeAvatar">🐱</span>
-        <div><strong id="homeName">奶糖</strong><small id="homeStage">Lv1 · 幼年</small></div>
+        <div class="who-meta"><strong id="homeName">奶糖</strong><small id="homeStage">Lv1 · 幼年</small></div>
+        <div class="exp-mini"><div class="exp-track"><i id="barExp"></i></div><span id="valExp">0/10</span></div>
       </div>
       <span class="coin" id="homeCoin">🪙 10</span>
     </header>
@@ -574,10 +575,10 @@ body{
 <script>
 var KEY = 'petGameProtoV1';
 var SPECIES = {
-  cat:   { name: '橘团团', emoji: '🐱', desc: '爱撒娇的小懒猫', unlock: 1 },
-  dog:   { name: '奶油狗', emoji: '🐶', desc: '精力旺盛的小跟班', unlock: 5 },
-  bunny: { name: '棉花兔', emoji: '🐰', desc: '安安静静的小软糖', unlock: 15 },
-  deer:  { name: '小梅鹿', emoji: '🦌', desc: '温温柔柔的小鹿', unlock: 20 }
+  cat:   { name: '橘团团', emoji: '🐱', desc: '爱撒娇的小懒猫' },
+  dog:   { name: '奶油狗', emoji: '🐶', desc: '精力旺盛的小跟班' },
+  bunny: { name: '棉花兔', emoji: '🐰', desc: '安安静静的小软糖' },
+  deer:  { name: '小梅鹿', emoji: '🦌', desc: '温温柔柔的小鹿' }
 };
 var ORDER = ['cat', 'dog', 'bunny', 'deer'];
 var GOODS = {
@@ -802,6 +803,16 @@ function renderHome() {
   setMetric('clean', p.stats.clean);
   setMetric('mood', p.stats.mood);
   setMetric('stamina', p.stats.stamina);
+  var need = p.level * 10;
+  var expBar = document.getElementById('barExp');
+  var expVal = document.getElementById('valExp');
+  if (p.level >= 30) {
+    expBar.style.width = '100%';
+    expVal.textContent = '已满级';
+  } else {
+    expBar.style.width = Math.min(100, p.exp / need * 100) + '%';
+    expVal.textContent = p.exp + '/' + need;
+  }
   setActState('feed', !(state.items.food >= 1 && p.stats.hunger < 100 && !isAsleep(p)));
   setActState('clean', !(p.stats.clean < 100 && !isAsleep(p)));
   setActState('play', !(p.stats.stamina >= 5 && p.stats.mood < 100 && !isAsleep(p)));
@@ -905,16 +916,13 @@ function addExp(p, amount) {
   if (p.level >= 30) return null;
   p.exp += amount;
   var from = p.level;
-  while (p.level < 30 && p.exp >= p.level * 20) {
-    p.exp -= p.level * 20;
+  while (p.level < 30 && p.exp >= p.level * 10) {
+    p.exp -= p.level * 10;
     p.level++;
   }
   if (p.level >= 30) p.exp = 0;
   if (p.level === from) return null;
-  var opened = [];
-  if (from < 5 && p.level >= 5) opened.push('dog');
-  if (from < 15 && p.level >= 15) opened.push('bunny');
-  return { from: from, to: p.level, opened: opened };
+  return { from: from, to: p.level };
 }
 function careResult(coins, exp) {
   state.coins += coins;
@@ -927,11 +935,6 @@ function careResult(coins, exp) {
 function showLevelUp(info) {
   var p = pet();
   var html = '<p class="modal-sub">' + SPECIES[p.id].emoji + ' ' + p.name + ' 长大了一点点</p>';
-  if (info.opened && info.opened.length) {
-    html += '<p class="unlock-line">新卡池 ' +
-      info.opened.map(function (id) { return SPECIES[id].emoji + ' ' + SPECIES[id].name; }).join('、') +
-      ' 可以抽到啦</p>';
-  }
   document.getElementById('infoTitle').textContent = '升级啦！Lv' + info.from + ' → Lv' + info.to;
   document.getElementById('infoBody').innerHTML = html;
   showOverlay('overlay-info');
@@ -1000,14 +1003,12 @@ function renderDex() {
   ORDER.forEach(function (id) {
     var sp = SPECIES[id];
     var owned = state.pets[id];
-    var locked = !owned && p.level < sp.unlock;
     var card = document.createElement('article');
-    card.className = 'dex-card' + (owned && state.currentId === id ? ' current' : '') + (locked ? ' locked' : '');
+    card.className = 'dex-card' + (owned && state.currentId === id ? ' current' : '');
     var action = '';
     if (owned && state.currentId === id) action = '<span class="tag">当前</span>';
     else if (owned) action = '<button class="btn btn-secondary btn-sm" data-switch="' + id + '">切换</button>';
-    else if (p.level >= sp.unlock) action = '<span class="lock">🎴 抽卡获得</span>';
-    else action = '<span class="lock">🔒 Lv' + sp.unlock + ' 进卡池</span>';
+    else action = '<span class="lock">🎴 抽卡获得</span>';
     card.innerHTML =
       '<span class="dex-emoji">' + sp.emoji + '</span>' +
       '<div class="meta"><strong>' + sp.name + '</strong><small>' +
@@ -1036,8 +1037,7 @@ var LOOT = [
   { key: 'energy', w: 20 }
 ];
 function gachaPets() {
-  var lv = pet() ? pet().level : 1;
-  return ORDER.filter(function (id) { return lv >= SPECIES[id].unlock; });
+  return ORDER.slice();
 }
 function rollLoot() {
   var total = LOOT.reduce(function (s, x) { return s + x.w; }, 0);
